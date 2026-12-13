@@ -33,7 +33,6 @@ def class_random(class_list, ex_class_list, num):
 
     return result
 
-
 def input_first_match(class_list, num):
     result = []
     first_match_list = first_match_num_list[num]       #試合数に対応したfirst_matchの2次元目の配列を取得
@@ -44,9 +43,6 @@ def input_first_match(class_list, num):
             result[i].append(class_list[c])
 
     return result
-
-
-
 
 def translate_list(class_list):
     result = []
@@ -71,8 +67,6 @@ def search_five(first_match_list):
     return True
 
 
-
-
 def main_control(main_class, ex_class):
     participate_class   = main_class      #出場クラスのリスト
     num_of_class        = len(participate_class)      #出場クラス数   
@@ -94,10 +88,9 @@ def main_control(main_class, ex_class):
                 print(m)
     return random_class_list, first_match, num_of_class
 
-
-
-
 def main_control_2(first_match_list, main_class, ex_class):
+    first_match_list = [match[:] for match in first_match_list]
+
     participate_class   = main_class     #出場クラスのリスト
     num_of_class        = len(participate_class)      #出場クラス数   
     excellent_class     = ex_class      #上位クラスのリスト(一位から三位)
@@ -109,35 +102,36 @@ def main_control_2(first_match_list, main_class, ex_class):
 
     while count < 5000:
         random_class_list   = class_random(normal_class, excellent_class, num_of_class)     #並び替えた後のリスト
-        now_first_match          = input_first_match(random_class_list, num_of_class)      #初戦の試合番号を振り分け
-
-        last_random_class_list  = random_class_list
-
+        now_first_match     = input_first_match(random_class_list, num_of_class)      #初戦の試合番号を振り分け
 
         if  not search_five(now_first_match):
             count   += 1
             continue
 
-        len_list        = len(first_match_list)
-        len_now_list    = len(now_first_match)
+        previous_matches    = [match[:] for match in first_match_list]
+        current_matches     = [match[:] for match in now_first_match]
 
-        if len_list > len_now_list:
-            for _ in range(len_list - len_now_list):
-                now_first_match.append([])
+        max_length  = max(len(previous_matches), len(current_matches))
 
-        elif len_list < len_now_list:
-            for _ in range(len_now_list - len_list):
-                first_match_list.append([])
+        while len(previous_matches)    < max_length:
+            previous_matches.append([])
+        while len(current_matches)      < max_length:
+            current_matches.append([])
         
         merged = []
-        for i in range(len(now_first_match)):
-            merged_match = now_first_match[i] + first_match_list[i]
+        duplicated  = False
+
+
+        for previous, current in zip(previous_matches, current_matches):
+            merged_match    = previous + current
             if len(merged_match) != len(set(merged_match)):
-                last_merged = merged
+                duplicated  = True
                 break
             merged.append(merged_match)
-        else:
+
+        if not duplicated:
             return random_class_list, merged, num_of_class
-        
+
+        count += 1
     
-    return last_random_class_list, last_merged, num_of_class
+    return None, None, num_of_class

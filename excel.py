@@ -16,20 +16,29 @@ def create_sheet(wb, class_num, title, class_list):
     ws["F1"]    = title
     return ws
 
-def create_excel_file(sport_name, sport_list, sport_num
-            ):
+def create_excel_file(tournament_results):
     
-    wb=load_workbook("tornament_standard.xlsx")
+    wb  = load_workbook("tornament_standard.xlsx")
 
-    create_sheet(wb, sport_num, sport_name, sport_list)
+    created_sheet_names = set()
 
-    # create_sheet(wb, basketball_num, "バスケ", basketball_list)
+    for result in tournament_results:
+        sport_name = result["name"]
+        class_list = result["class_list"]
+        class_num = result["class_num"]
 
-    # create_sheet(wb, volleyball_num, "バレー", volleyball_list)
+        if sport_name in created_sheet_names:
+            raise ValueError(
+                f"種目名「{sport_name}」が重複しています。")
 
-    # create_sheet(wb, dodgeball_num, "ドッヂ", dodgeball_list)
+        if sport_name in wb.sheetnames:
+            raise ValueError(
+                f"シート名「{sport_name}」は既に存在します。")
+    
+        create_sheet(wb, class_num, sport_name, class_list)
+        created_sheet_names.add(sport_name)
 
-    keep_sheets = {sport_name, "timetable"}
+    keep_sheets     = created_sheet_names | {"timetable"}
 
     for sheet_name in wb.sheetnames[:]:
         if sheet_name not in keep_sheets:
@@ -42,3 +51,6 @@ def create_excel_file(sport_name, sport_list, sport_num
     filename    = now.strftime("%y%m%d_%H%M%S.xlsx")
     save_path   = save_dir / filename
     wb.save(save_path)
+
+    return save_path
+
