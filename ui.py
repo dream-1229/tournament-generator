@@ -31,7 +31,20 @@ class Input_SportNamePage(tk.Frame):
                 sport_name = entry.get().strip()
                 if not sport_name:
                     return
-                controller.sport_name   = sport_name
+
+                registered_names    = [sport["name"] for sport in controller.sports]
+
+                if sport_name in registered_names:
+                    return
+
+                controller.editing_sport    = {
+                    "name":         sport_name,
+                    "class_list":   [],
+                    "class_ex_list":[]
+                }
+
+                entry.delete(0, tk.END)
+
                 controller.show_frame("class_main")
 
             button  = tk.Button(self, text="決定", command=save_sport_name)
@@ -39,28 +52,30 @@ class Input_SportNamePage(tk.Frame):
             
 
 class Input_class_listPage(tk.Frame):
-    def __init__(self, parent, controller, title, name, target_list, max_select, bg, next_page, first_state):
+    def __init__(self, parent, controller, title, name, target_list, max_select, bg, next_page, first_state, complete_command=None):
         super().__init__(parent)
-        self.controller     = controller
-        self.target_list    = target_list
-        self.max_select     = max_select
-        self.bg             = bg
-        self.next_page      = next_page
-        self.first_state    = first_state
-        default_bg          = self.cget("bg")
+        self.controller         = controller
+        self.target_list        = target_list
+        self.max_select         = max_select
+        self.bg                 = bg
+        self.next_page          = next_page
+        self.first_state        = first_state
+        self.default_bg         = self.cget("bg")
+        self.complete_command   = complete_command
+        self.class_buttons       = {}
+        self.all_selected       = False
 
 
         def toggle_class(r, c, b):
-            nonlocal all_selected
 
             address = (r+1)*10 + (c+1)
 
             if address in self.target_list:
                 self.target_list.remove(address)
                 if is_mac:
-                    b.config(highlightbackground=default_bg)     #MacOS
+                    b.config(highlightbackground=self.default_bg)     #MacOS
                 else:
-                    b.config(bg=default_bg)                      #WindowsOS
+                    b.config(bg=self.default_bg)                      #WindowsOS
             else:
                 if len(self.target_list) < self.max_select:
                     self.target_list.append(address)
@@ -71,51 +86,50 @@ class Input_class_listPage(tk.Frame):
             print(name, self.target_list)
 
             if self.max_select != 3:
-                all_selected = len(self.target_list) == 25
-                if all_selected:
-                    toggle_button.config(text="全解除")
+                self.all_selected = len(self.target_list) == 25
+                if self.all_selected:
+                    self.toggle_button.config(text="全解除")
                 else:
-                    toggle_button.config(text="全選択")
+                    self.toggle_button.config(text="全選択")
 
                 if len(self.target_list) >= 8:     #8クラス未満
-                    next_button.config(state="normal")   
+                    self.next_button.config(state="normal")   
                 else:
-                    next_button.config(state="disabled") 
+                    self.next_button.config(state="disabled") 
 
         def toggle_all():
-            nonlocal all_selected
 
-            if not all_selected:
+            if not self.all_selected:
                 self.target_list.clear()
 
                 for row in range(5):
                     for column in range(5):
                         address = (row+1)*10 + (column+1)
                         self .target_list.append(address)
-                        button = class_buttons[(row, column)]
+                        button = self.class_buttons[(row, column)]
                         if is_mac:
                             button.config(highlightbackground=self.bg)
                         else:
                             button.config(bg=self.bg)
 
-                toggle_button.config(text="全解除")
-                next_button.config(state ="normal")
-                all_selected = True
+                self.toggle_button.config(text="全解除")
+                self.next_button.config(state ="normal")
+                self.all_selected = True
 
             else:
                 self.target_list.clear()
 
-                for button in class_buttons.values():
+                for button in self.class_buttons.values():
                     if is_mac:
-                        button.config(highlightbackground=default_bg)
+                        button.config(highlightbackground=self.default_bg)
                     else:
-                        button.config(bg=default_bg)
+                        button.config(bg=self.default_bg)
 
-                toggle_button.config(text="全選択")
+                self.toggle_button.config(text="全選択")
                 if self.max_select != 3:
-                    next_button.config(state="disabled")
+                    self.next_button.config(state="disabled")
 
-                all_selected = False
+                self.all_selected = False
                 
             print(name, self.target_list)
 
@@ -129,8 +143,6 @@ class Input_class_listPage(tk.Frame):
         grid_area   =tk.Frame(self)
         grid_area.pack(expand=True)
 
-        class_buttons = {}
-        all_selected = False
         class_type  = ["A", "E", "S", "C", "M"]
 
         for row in range(5):
@@ -138,7 +150,7 @@ class Input_class_listPage(tk.Frame):
                 text    = f"{row+1}{letter}"
     
                 class_button  = tk.Button(grid_area, text=text)
-                class_buttons[(row, column)] = class_button
+                self.class_buttons[(row, column)] = class_button
                 class_button.config(command= lambda r=row, c=column, b=class_button:toggle_class(r, c, b))
                 class_button.grid(row=row, column=column)
         #__________
@@ -146,14 +158,34 @@ class Input_class_listPage(tk.Frame):
         bottom_area.pack()
 
         if self.max_select != 3:
-            all_selected = False
-            toggle_button = tk.Button(bottom_area, text="全選択", command=toggle_all)
-            toggle_button.pack(side="left", padx=5)
+            self.all_selected = False
+            self.toggle_button = tk.Button(bottom_area, text="全選択", command=toggle_all)
+            self.toggle_button.pack(side="left", padx=5)
 
-        next_button = tk.Button(bottom_area, text="完了", command=lambda: controller.show_frame(self.next_page), state=first_state)
-        next_button.pack(side="left", padx=5)
+
+        def move_next():
+            if self.complete_command is not None:
+                self.complete_command()
+        
+            controller.show_frame(self.next_page)
+
+        self.next_button = tk.Button(bottom_area, text="完了", command=move_next, state=first_state)
+        self.next_button.pack(side="left", padx=5)
         #__________
 
+    def set_target_list(self,target_list):
+                self.target_list    = target_list
+
+    def on_show(self):
+        for button in self.class_buttons.values():
+            if is_mac:
+                button.config(highlightbackground=self.default_bg)
+            else:
+                button.config(bg=self.default_bg)
+        self.all_selected   = False
+        if self.max_select != 3:
+            self.toggle_button.config(text="全選択")
+        self.next_button.config(state=self.first_state)
 
 class SportListPage(tk.Frame):
     def __init__(self, parent, controller):
@@ -165,22 +197,33 @@ class SportListPage(tk.Frame):
         show_list_area  =tk.Frame(self)
         show_list_area.pack()
 
-        self.sport_label = tk.Label(self, text="登録されている種目はありません", font=("Helvetica", 20))
+        self.sport_label = tk.Label(self, text="登録されている種目はありません", font=("Helvetica", 20), justify="left")
         self.sport_label.pack(pady=30)
 
-        self.add_button  = tk.Button(self, text="種目を追加", command=lambda: controller.show_frame("Input_SportNamePage"))
+        self.add_button  = tk.Button(self, text="種目を追加", command=self.add_sport)
         self.add_button.pack(pady=10)
 
         self.create_button = tk.Button(self, text="作成開始", state="disabled", command=self.make_tornament)
         self.create_button.pack(pady=10)
         #__________
         
+    def add_sport(self):
+        self.controller.editing_sport   = {
+            "name":             "",
+            "class_list":       [],
+            "class_ex_list":    []
+        }
+        self.controller.show_frame("Input_SportNamePage")
+    
     def on_show(self):
-        if self.controller.class_list:
-            self.controller.sport_registered = True
+        sports  = self.controller.sports
 
-            self.sport_label.config(text=self.controller.sport_name)
-            self.add_button.config(state="disabled")
+        if sports:
+            names    = [f"{index+1}. {sport['name']}" for index, sport in enumerate(sports)]
+            
+            self.sport_label.config(text="\n".join(names))
+
+            self.add_button.config(state="normal")
             self.create_button.config(state="normal")
         else:
             self.sport_label.config(text="登録されている種目はありません")
@@ -188,11 +231,12 @@ class SportListPage(tk.Frame):
             self.create_button.config(state="disabled")
     
     def make_tornament(self):
-        main_function(
-            self.controller.sport_name,
-            self.controller.class_list,
-            self.controller.class_ex_list
-        )
+        try:
+            main_function(self.controller.sports)
+        except (ValueError, RuntimeError) as error:
+            print(error)
+            return
+        
         self.controller.show_frame("FinalPage")
 
 class FinalPage(tk.Frame):
@@ -208,7 +252,7 @@ class class_main(Input_class_listPage):
         super().__init__(parent,controller,
                         title       = "出場クラス",
                         name        = "first_list       :",
-                        target_list = controller.class_list,
+                        target_list = controller.editing_sport["class_list"],
                         max_select  = 25,
                         bg          = "#E00000",
                         next_page   = "ex_class",
@@ -217,14 +261,27 @@ class class_main(Input_class_listPage):
 
 class ex_class(Input_class_listPage):
     def __init__(self, parent, controller):
+        def register_sport():
+            sport   = controller.editing_sport
+
+            if not sport["name"]:
+                return
+            if len(sport["class_list"]) < 8:
+                return
+            controller.sports.append({
+                "name":             sport["name"],
+                "class_list":       sport["class_list"][:],
+                "class_ex_list":    sport["class_ex_list"][:]
+            })
         super().__init__(parent,controller,
-                        title       = "優秀戦績クラス",
-                        name        = "first_ex_list    :",
-                        target_list = controller.class_ex_list,
-                        max_select  = 3,
-                        bg          = "#005EE0",
-                        next_page   = "SportListPage",
-                        first_state = "normal"
+                        title               = "優秀戦績クラス",
+                        name                = "first_ex_list    :",
+                        target_list         = controller.editing_sport["class_ex_list"],
+                        max_select          = 3,
+                        bg                  = "#005EE0",
+                        next_page           = "SportListPage",
+                        first_state         = "normal",
+                        complete_command    = register_sport
                         )
 
 
@@ -235,16 +292,19 @@ class App(tk.Tk):
         self.title("Tkinter change page")
         self.geometry("800x600")
 
-        self.sport_name         = ""
-        self.class_list         = []
-        self.class_ex_list      = []
-        self.sport_registered   = False
+        self.sports         = []
+
+        self.editing_sport  = {
+            "name":             "",
+            "class_list":       [],
+            "class_ex_list":    []
+        }
 
         container = tk.Frame(self)
         container.pack(fill="both", expand=True)
 
         self.frames = {}
-
+        
         for F in (
                 MainPage, 
                 SportListPage,
@@ -261,6 +321,13 @@ class App(tk.Tk):
 
     def show_frame(self, page_name):
         frame = self.frames[page_name]
+
+        if page_name == "class_main":
+            frame.set_target_list(self.editing_sport["class_list"])
+
+        elif page_name == "ex_class":
+            frame.set_target_list(self.editing_sport["class_ex_list"])
+
         if hasattr(frame, "on_show"):
             frame.on_show()
         frame.tkraise()
