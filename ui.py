@@ -38,10 +38,9 @@ class Input_SportNamePage(tk.Frame):
                     return
 
                 controller.editing_sport    = {
-                    "name":             sport_name,
-                    "class_list":       [],
-                    "class_ex_list":    [],
-                    "use_first_rule":   True
+                    "name":         sport_name,
+                    "class_list":   [],
+                    "class_ex_list":[]
                 }
 
                 entry.delete(0, tk.END)
@@ -192,11 +191,14 @@ class SportListPage(tk.Frame):
     def __init__(self, parent, controller):
         super().__init__(parent)
 
-        self.controller = controller
+        self.controller =controller
 
         #__________    
-        self.list_area  = tk.Frame(self)
-        self.list_area.pack(pady=30)
+        show_list_area  =tk.Frame(self)
+        show_list_area.pack()
+
+        self.sport_label = tk.Label(self, text="登録されている種目はありません", font=("Helvetica", 20), justify="left")
+        self.sport_label.pack(pady=30)
 
         self.add_button  = tk.Button(self, text="種目を追加", command=self.add_sport)
         self.add_button.pack(pady=10)
@@ -209,47 +211,22 @@ class SportListPage(tk.Frame):
         self.controller.editing_sport   = {
             "name":             "",
             "class_list":       [],
-            "class_ex_list":    [],
-            "use_first_rule":   True
+            "class_ex_list":    []
         }
         self.controller.show_frame("Input_SportNamePage")
-
-    def toggle_first_rule(self, index):
-        current     = self.controller.sports[index]["use_first_rule"]
-        self.controller.sports[index]["use_first_rule"] = not current
-        self.on_show()
     
     def on_show(self):
-        for widget in self.list_area.winfo_children():
-            widget.destroy()
         sports  = self.controller.sports
 
         if sports:
-            for index, sport in enumerate(sports):
-                row_frame   = tk.Frame(self.list_area)
-                row_frame.pack(fill="x", pady=5)
-
-                name_label  = tk.Label(row_frame, text=f"{index+1}.{sport['name']}", font=("Helvetica", 20), width=15, anchor="w")
-                name_label.pack(side="left", padx=10)
-
-                use_rule    = sport.get("use_first_rule", True)
-                btn_text    = "初戦ルール:ON" if use_rule else "初戦ルール:OFF"
-                btn_color   = "#2E7D32" if use_rule else "#757575"
-
-                rule_button = tk.Button(row_frame, text=btn_text, font=("Helvetica", 14), command=lambda i=index: self.toggle_first_rule(i))
-                
-                if is_mac:
-                    rule_button.config(highlightbackground=btn_color)
-                else:
-                    rule_button.config(bg=btn_color, fg="white")
-                rule_button.pack(side="left", padx=10)
+            names    = [f"{index+1}. {sport['name']}" for index, sport in enumerate(sports)]
             
+            self.sport_label.config(text="\n".join(names))
+
             self.add_button.config(state="normal")
             self.create_button.config(state="normal")
         else:
-            empty_label = tk.Label(self.list_area, text="登録されている種目はありません", font=("Helvetica", 20))
-            empty_label.pack()
-
+            self.sport_label.config(text="登録されている種目はありません")
             self.add_button.config(state="normal")
             self.create_button.config(state="disabled")
     
@@ -294,8 +271,7 @@ class ex_class(Input_class_listPage):
             controller.sports.append({
                 "name":             sport["name"],
                 "class_list":       sport["class_list"][:],
-                "class_ex_list":    sport["class_ex_list"][:],
-                "use_first_rule":   sport.get("use_first_rule", True)
+                "class_ex_list":    sport["class_ex_list"][:]
             })
         super().__init__(parent,controller,
                         title               = "優秀戦績クラス",

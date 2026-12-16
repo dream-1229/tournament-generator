@@ -67,27 +67,7 @@ def search_five(first_match_list):
     return True
 
 
-def main_control(main_calss, ex_class):
-    participate_class   = main_calss      #出場クラスのリスト
-    num_of_class        = len(participate_class)      #出場クラス数   
-    excellent_class     = ex_class     #上位クラスのリスト(一位から三位)
-    normal_class         = [c for c in participate_class if c not in excellent_class]        #上位クラスではない参加クラスのリスト   list comprehensionを使用
-        
-    count = 0
-    while True:
-        random_class_list   = class_random(normal_class, excellent_class, num_of_class)     #並び替えた後のリスト
-        first_match          = input_first_match(random_class_list, num_of_class)      #初戦の試合番号を振り分け
-        
-        if search_five(first_match):
-            break
-        count += 1
-        if count % 1000 == 0:
-            print("retry:", count)
-            for m in first_match:
-                print(m)
-    return random_class_list, num_of_class
-
-def main_control_first(main_class, ex_class):
+def main_control(main_class, ex_class):
     participate_class   = main_class      #出場クラスのリスト
     num_of_class        = len(participate_class)      #出場クラス数   
     excellent_class     = ex_class     #上位クラスのリスト(一位から三位)
@@ -108,7 +88,7 @@ def main_control_first(main_class, ex_class):
                 print(m)
     return random_class_list, first_match, num_of_class
 
-def main_control_first_2(first_match_list, main_class, ex_class):
+def main_control_2(first_match_list, main_class, ex_class):
     first_match_list = [match[:] for match in first_match_list]
 
     participate_class   = main_class     #出場クラスのリスト
