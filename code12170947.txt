@@ -1,0 +1,995 @@
+===== control.py =====
+import random
+
+from data import all_class
+from data import seed_position
+from data import first_match_num_list
+
+
+
+def class_random(class_list, ex_class_list, num):
+    class_list      = class_list[:]
+    ex_class_list   = ex_class_list[:]
+    result =[]
+    seed_positions = seed_position[num]     #シード位置を抽出
+    total = len(class_list) + len(ex_class_list)        #処置回数用の値
+
+    for i in range(total):
+        if i in seed_positions:
+            if ex_class_list:
+                choice_class = random.choice(ex_class_list)
+                ex_class_list.remove(choice_class)
+            else:
+                choice_class = random.choice(class_list)
+                class_list.remove(choice_class)
+        else:
+            if class_list:
+                choice_class = random.choice(class_list)
+                class_list.remove(choice_class)
+            else:
+                choice_class = random.choice(ex_class_list)
+                ex_class_list.remove(choice_class)
+
+        result.append(choice_class)
+
+    return result
+
+def input_first_match(class_list, num):
+    result = []
+    first_match_list = first_match_num_list[num]       #試合数に対応したfirst_matchの2次元目の配列を取得
+    result = [[] for _ in range(len(first_match_list))]          #resultに1次元目の配列を確保
+
+    for i in range(len(first_match_list)):
+        for c in first_match_list[i]:
+            result[i].append(class_list[c])
+
+    return result
+
+def translate_list(class_list):
+    result = []
+
+    for address in class_list:
+        class_address_i = address // 10 - 1
+        class_address_j = address % 10 - 1
+        result.append(all_class[class_address_i][class_address_j])
+    
+    return result
+
+def search_five(first_match_list):
+    for i in range(len(first_match_list)):
+        search_a    = False
+        if len(first_match_list[i]) >= 2:
+            search_a    = first_match_list[i][0] // 10 == 5 and first_match_list[i][1] // 10 == 5
+        search_b    =False
+        if len(first_match_list[i]) >= 4:
+            search_b    = first_match_list[i][2] // 10 == 5 and first_match_list[i][3] // 10 == 5
+        if search_a or search_b: 
+            return False
+    return True
+
+
+def main_control(main_calss, ex_class):
+    participate_class   = main_calss      #出場クラスのリスト
+    num_of_class        = len(participate_class)      #出場クラス数   
+    excellent_class     = ex_class     #上位クラスのリスト(一位から三位)
+    normal_class         = [c for c in participate_class if c not in excellent_class]        #上位クラスではない参加クラスのリスト   list comprehensionを使用
+        
+    count = 0
+    while True:
+        random_class_list   = class_random(normal_class, excellent_class, num_of_class)     #並び替えた後のリスト
+        first_match          = input_first_match(random_class_list, num_of_class)      #初戦の試合番号を振り分け
+        
+        if search_five(first_match):
+            break
+        count += 1
+        if count % 1000 == 0:
+            print("retry:", count)
+            for m in first_match:
+                print(m)
+    return random_class_list, num_of_class
+
+def main_control_first(main_class, ex_class):
+    participate_class   = main_class      #出場クラスのリスト
+    num_of_class        = len(participate_class)      #出場クラス数   
+    excellent_class     = ex_class     #上位クラスのリスト(一位から三位)
+    normal_class         = [c for c in participate_class if c not in excellent_class]        #上位クラスではない参加クラスのリスト   list comprehensionを使用
+    
+
+    count = 0
+    while True:
+        random_class_list   = class_random(normal_class, excellent_class, num_of_class)     #並び替えた後のリスト
+        first_match          = input_first_match(random_class_list, num_of_class)      #初戦の試合番号を振り分け
+                
+        if search_five(first_match):
+            break
+        count += 1
+        if count % 1000 == 0:
+            print("retry:", count)
+            for m in first_match:
+                print(m)
+    return random_class_list, first_match, num_of_class
+
+def main_control_first_2(first_match_list, main_class, ex_class):
+    first_match_list = [match[:] for match in first_match_list]
+
+    participate_class   = main_class     #出場クラスのリスト
+    num_of_class        = len(participate_class)      #出場クラス数   
+    excellent_class     = ex_class      #上位クラスのリスト(一位から三位)
+    normal_class         = [c for c in participate_class if c not in excellent_class]        #上位クラスではない参加クラスのリスト   list comprehensionを使用
+
+    count                   = 0
+    last_random_class_list  = None
+    last_merged             = None
+    min_overlap             = float("inf")
+
+    while count < 5000:
+        random_class_list   = class_random(normal_class, excellent_class, num_of_class)     #並び替えた後のリスト
+        now_first_match     = input_first_match(random_class_list, num_of_class)      #初戦の試合番号を振り分け
+
+        if  not search_five(now_first_match):
+            count   += 1
+            continue
+
+        previous_matches    = [match[:] for match in first_match_list]
+        current_matches     = [match[:] for match in now_first_match]
+
+        max_length  = max(len(previous_matches), len(current_matches))
+
+        while len(previous_matches)    < max_length:
+            previous_matches.append([])
+        while len(current_matches)      < max_length:
+            current_matches.append([])
+        
+        merged          = []
+        overlap_count   = 0
+
+
+        for previous, current in zip(previous_matches, current_matches):
+            merged_match    = previous + current
+
+            overlap_count   += len(merged_match)-len(set(merged_match))
+            merged_match.append(merged_match)
+
+            if overlap_count == 0:
+                return random_class_list, merged, num_of_class, 0
+
+            if overlap_count < min_overlap:
+                min_overlap             = overlap_count
+                best_random_class_list  = random_class_list
+                best_merged             = merged
+
+            count += 1
+
+        if best_random_class_list is None:
+            return None, None, num_of_class, float("inf")
+    
+        return best_random_class_list, best_merged, num_of_class, min_overlap
+
+
+
+===== data.py =====
+all_class =[        #全クラス
+            ["1A", "1E", "1S", "1C", "1M"],     
+            ["2A", "2E", "2S", "2C", "2M"],
+            ["3A", "3E", "3S", "3C", "3M"],
+            ["4A", "4E", "4S", "4C", "4M"],
+            ["5A", "5E", "5S", "5C", "5M"]
+        ]   
+
+win_step = [         #各初期位置の優勝までの試合数
+            [3, 3, 3, 3, 3, 3, 3, 3],      
+            [3, 3, 4, 4, 3, 3, 3, 3, 3],
+            [3, 3, 4, 4, 3, 3, 3, 4, 4, 3],
+            [4, 4, 4, 4, 3, 3, 3, 3, 4, 4, 3],
+            [4, 4, 4, 4, 3, 3, 4, 4, 4, 4, 3, 3],
+            [4, 4, 4, 4, 4, 4, 3, 4, 4, 4, 4, 3, 3],
+            [4, 4, 4, 4, 4, 4, 3, 4, 4, 4, 4, 4, 4, 3],
+            [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 3],
+            [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
+            [4, 4, 4, 4, 4, 4, 5, 5, 4, 4, 4, 4, 4, 4, 4, 4, 4],
+            [4, 4, 4, 4, 4, 4, 5, 5, 4, 4, 4, 4, 4, 4, 4, 5, 5, 4],
+            [5, 5, 5, 5, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 4],
+            [5, 5, 5, 5, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 4, 4, 4, 4, 4, 4],
+            [5, 5, 5, 5, 4, 4, 4, 4, 5, 5, 4, 5, 5, 5, 5, 4, 4, 4, 4, 4, 4],
+            [5, 5, 5, 5, 4, 4, 4, 4, 5, 5, 4, 5, 5, 5, 5, 4, 4, 4, 4, 5, 5, 4],
+            [5, 5, 5, 5, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 4, 4, 4, 4, 5, 5, 4],
+            [5, 5, 5, 5, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 4, 4, 4, 4, 5, 5, 5, 5]
+            ]
+
+seed_position ={        #シード位置の添字
+                8:  [0, 3, 7],      
+                9:  [0, 4, 8],
+                10: [0, 4, 9],
+                11: [0, 5, 10],
+                12: [0, 5, 11],
+                13: [0, 6, 12],
+                14: [0, 6, 13],
+                15: [0, 7, 14],
+                16: [0, 7, 15],
+                17: [0, 8, 16],
+                18: [0, 8, 17],
+                19: [4, 9, 18],
+                20: [4, 9, 19],
+                21: [5, 6, 20],
+                22: [5, 6, 16],
+                23: [5, 6, 17],
+                24: [5, 6, 17],
+                25: [3, 19, 20]
+}
+
+
+first_match_num_list={      #各初戦の人枠で参加するクラスのリストの添字     例:出場クラス数8の場合、試合番号①に出場するクラスの添字は0,1,4,5
+                8:  [[0, 1, 4, 5],   [2, 3, 6, 7]],
+                9:  [[0, 1, 5, 6],   [2, 3, 7, 8]],
+                10: [[0, 1, 5, 6],   [2, 3, 7, 8]],
+                11: [[0, 1, 6, 7],   [2, 3, 8, 9],   [4, 5]],     #[4, 5]だが処理の簡略化のために重複させてる
+                12: [[0, 1, 6, 7],   [2, 3, 8, 9],   [4, 5, 10, 11]],
+                13: [[0, 1, 7, 8],   [2, 3, 9, 10],  [4, 5, 11, 12]],
+                14: [[0, 1, 7, 8],   [2, 3, 9, 10],  [4, 5, 11, 12]],
+                15: [[0, 1, 8, 9],   [2, 3, 10, 11], [4, 5, 12, 13], [6, 7]],     #上記と同じ
+                16: [[0, 1, 8, 9],   [2, 3, 10, 11], [4, 5, 12, 13], [6, 7, 14, 15]],
+                17: [[0, 1, 9, 10],  [2, 3, 11, 12], [4, 5, 13, 14], [5, 6, 15, 16]],
+                18: [[0, 1, 9, 10],  [2, 3, 11, 12], [4, 5, 13, 14], [5, 6, 15, 16]],
+                19: [[0, 1, 10, 11], [2, 3, 12, 13], [4, 5, 14, 15], [6, 7, 16, 17], [8, 9]],     #上記と同じ
+                20: [[0, 1, 10, 11], [2, 3, 12, 13], [4, 5, 14, 15], [6, 7, 16, 17], [8, 9, 18, 19]],
+                21: [[0, 1, 11, 12], [2, 3, 13, 14], [4, 5, 15, 16], [6, 7, 17, 18], [8, 9, 19, 20]],
+                22: [[0, 1, 11, 12], [2, 3, 13, 14], [4, 5, 15, 16], [6, 7, 17, 18], [8, 9, 19, 20]],
+                23: [[0, 1, 12, 13], [2, 3, 14, 15], [4, 5, 16, 17], [6, 7, 18, 19], [8, 9, 20, 21],  [10, 11]],     #上記と同じ
+                24: [[0, 1, 12, 13], [2, 3, 14, 15], [4, 5, 16, 17], [6, 7, 18, 19], [8, 9, 20, 21],  [10, 11, 22, 23]],
+                25: [[0, 1, 13, 14], [3, 4, 15, 16], [5, 6, 17, 18], [7, 8, 19, 20], [9, 10, 21, 22], [11, 12, 23, 24]]
+}
+
+
+
+#_____Excel_____
+cell_address    ={
+                8:  ["A1", "A3", "A5", "A7",                                                               "H1", "H3", "H5", "H7"],
+                9:  ["A1", "A3", "A5", "A7", "A9",                                                         "L2", "L4", "L6", "L8"],
+                10: ["A1", "A3", "A5", "A7", "A9",                                                         "L1", "L3", "L5", "L7", "L9"],
+                11: ["A1", "A3", "A5", "A7", "A9", "A11",                                                  "L2", "L4", "L6", "L8", "L10"],
+                12: ["A1", "A3", "A5", "A7", "A9", "A11",                                                  "L1", "L3", "L5", "L7", "L9", "L11"],
+                13: ["A1", "A3", "A5", "A7", "A9", "A11", "A13",                                           "L1", "L3", "L5", "L7", "L9", "L11"],
+                14: ["A1", "A3", "A5", "A7", "A9", "A11", "A13",                                           "L1", "L3", "L5", "L7", "L9", "L11", "L13"],
+                15: ["A1", "A3", "A5", "A7", "A9", "A11", "A13", "A15",                                    "L1", "L3", "L5", "L7", "L9", "L11", "L13"],
+                16: ["A1", "A3", "A5", "A7", "A9", "A11", "A13", "A15",                                    "L1", "L3", "L5", "L7", "L9", "L11", "L13", "L15"],
+                17: ["A1", "A3", "A5", "A7", "A9", "A11", "A13", "A15", "A17",                             "L2", "L4", "L6", "L8", "L10", "L12", "L14", "L16"],
+                18: ["A1", "A3", "A5", "A7", "A9", "A11", "A13", "A15", "A17",                             "L1", "L3", "L5", "L7", "L9", "L11", "L13", "L15", "L17"],
+                19: ["A1", "A3", "A5", "A7", "A9", "A11", "A13", "A15", "A17", "A19",                      "L1", "L3", "L5", "L7", "L9", "L11", "L13", "L15", "L17"],
+                20: ["A1", "A3", "A5", "A7", "A9", "A11", "A13", "A15", "A17", "A19",                      "L1", "L3", "L5", "L7", "L9", "L11", "L13", "L15", "L17", "L19"],
+                21: ["A1", "A3", "A5", "A7", "A9", "A11", "A13", "A15", "A17", "A19", "A21",               "L1", "L3", "L5", "L7", "L9", "L11", "L13", "L15", "L17", "L19"],
+                22: ["A1", "A3", "A5", "A7", "A9", "A11", "A13", "A15", "A17", "A19", "A21",               "L1", "L3", "L5", "L7", "L9", "L11", "L13", "L15", "L17", "L19", "L21"],
+                23: ["A1", "A3", "A5", "A7", "A9", "A11", "A13", "A15", "A17", "A19", "A21", "A23",        "L1", "L3", "L5", "L7", "L9", "L11", "L13", "L15", "L17", "L19", "L21"],
+                24: ["A1", "A3", "A5", "A7", "A9", "A11", "A13", "A15", "A17", "A19", "A21", "A23",        "L1", "L3", "L5", "L7", "L9", "L11", "L13", "L15", "L17", "L19", "L21", "L23"],
+                25: ["A1", "A3", "A5", "A7", "A9", "A11", "A13", "A15", "A17", "A19", "A21", "A23", "A25", "L2", "L4", "L6", "L8", "L10", "L12", "L14", "L16", "L18", "L20", "L22", "L24"]
+}
+
+
+===== excel.py =====
+from    openpyxl            import load_workbook
+from    openpyxl.styles     import Font
+from    pathlib             import Path
+import  datetime
+
+from    data       import cell_address
+
+def create_sheet(wb, class_num, title, class_list):
+    template    = wb[str(class_num)]
+    ws          = wb.copy_worksheet(template)
+    ws.title    = title
+    for i in range(class_num):
+            ws[cell_address[class_num][i]]  = class_list[i]
+            cell        = ws[cell_address[class_num][i]]
+            cell.font   = Font(size=20, bold=True)
+    ws["F1"]    = title
+    return ws
+
+def create_excel_file(tournament_results):
+    
+    wb  = load_workbook("tornament_standard.xlsx")
+
+    created_sheet_names = set()
+
+    for result in tournament_results:
+        sport_name = result["name"]
+        class_list = result["class_list"]
+        class_num = result["class_num"]
+
+        if sport_name in created_sheet_names:
+            raise ValueError(
+                f"種目名「{sport_name}」が重複しています。")
+
+        if sport_name in wb.sheetnames:
+            raise ValueError(
+                f"シート名「{sport_name}」は既に存在します。")
+    
+        create_sheet(wb, class_num, sport_name, class_list)
+        created_sheet_names.add(sport_name)
+
+    keep_sheets     = created_sheet_names | {"timetable"}
+
+    for sheet_name in wb.sheetnames[:]:
+        if sheet_name not in keep_sheets:
+            del wb[sheet_name]
+
+    
+    now         = datetime.datetime.now()
+    save_dir    = Path("ExcelFile")
+    save_dir.mkdir(parents=True, exist_ok=True)
+    filename    = now.strftime("%y%m%d_%H%M%S.xlsx")
+    save_path   = save_dir / filename
+    wb.save(save_path)
+
+    return save_path
+
+
+
+
+===== main_key.py =====
+from test_key import main_control
+from test_key import main_control_2
+
+
+
+
+if __name__ == "__main__":
+    soccer_tornament, first_match_s = main_control()
+    first_match_list = first_match_s
+
+    basketball_tornament, first_match_b = main_control_2(first_match_list)
+    first_match_list = first_match_b
+
+    volleyball_tornament, first_match_v = main_control_2(first_match_list)
+    first_match_list = first_match_v
+
+    dodgeball_tornament, first_match_d = main_control_2(first_match_list)
+    first_match_list = first_match_d
+    
+
+
+    print("soccer")
+    for c in soccer_tornament:
+        print(c)
+
+    print("basketball")
+    for c in basketball_tornament:
+        print(c)
+
+    print("volleyball")
+    for c in volleyball_tornament:
+        print(c)
+
+    print("dodgeball")
+    for c in dodgeball_tornament:
+        print(c)
+
+    for c in first_match_list:
+        print(c)
+
+
+===== main.py =====
+from control   import   main_control
+from control   import   main_control_first
+from control   import   main_control_first_2
+from control   import   translate_list
+from excel     import   create_excel_file
+
+def main_function(sports):
+    if not sports:
+        raise ValueError("登録されていません")
+
+    max_attempts        = 20
+    best_results        = None
+    min_total_overlap   = float("inf")
+
+    for attempt in range(max_attempts):
+        tournament_results  = []
+        first_match_list    = None
+        total_overlap       = 0
+        failed              = False
+
+        for sport in sports:
+            sport_name  = sport["name"]
+            class_main  = sport["class_list"]
+            class_ex    = sport["class_ex_list"]
+            use_first_rule  = sport.get("use_first_rule", True)
+
+            if not use_first_rule:
+                class_list,class_num = main_control(class_main, class_ex)
+            else:
+                if first_match_list is None:
+                    class_list, first_match_list, class_num = main_control_first(class_main, class_ex)
+                else:
+                    class_list, first_match_list, class_num, overlap = main_control_first_2(first_match_list, class_main, class_ex)
+                    if class_list is None or first_match_list is None:
+                        failed  = True
+                        break
+                    min_total_overlap   += overlap
+
+            tournament_results.append({
+                "name":         sport_name,
+                "class_list":   translate_list(class_list),
+                "class_num":    class_num
+            })
+
+        if failed:
+            continue
+
+        if total_overlap == 0:
+            best_results = tournament_results
+            min_total_overlap = 0
+            break
+
+        if total_overlap < min_total_overlap:
+            min_total_overlap   = total_overlap
+            best_results        = tournament_results
+
+    
+    if min_total_overlap != 0:
+        print(min_total_overlap)
+    elif best_results is None:
+        raise RuntimeError("組み合わせを作成できませんでした。5年生の人数などを確認してください。")
+
+    create_excel_file(tournament_results)  
+
+    return tournament_results
+
+
+
+===== test_key.py =====
+import random
+
+from data import all_class
+from data import seed_position
+from data import first_match_num_list
+
+
+def choose_class():
+    result = []
+    i=1
+    while True:
+        class_address = int(input(f"出場クラス{i}:" ))
+        
+        if class_address==0:
+            break
+        else:       
+            result.append(class_address)
+
+        i+=1
+
+    return result
+
+def search_excellent_class():
+    result = []
+    
+    i=1
+    while True:
+        class_address = int(input(f"優秀クラス{i}:" ))
+        
+        if class_address==0 or i==3:
+            break
+        else:       
+            result.append(class_address)
+
+        i+=1
+
+    return result
+
+def class_random(class_list, ex_class_list, num):
+    class_list      = class_list[:]
+    ex_class_list   = ex_class_list[:]
+    result =[]
+    seed_positions = seed_position[num - 8]     #シード位置を抽出
+    total = len(class_list) + len(ex_class_list)        #処置回数用の値
+
+    for i in range(total):
+        if i in seed_positions:
+            if ex_class_list:
+                choice_class = random.choice(ex_class_list)
+                ex_class_list.remove(choice_class)
+            else:
+                choice_class = random.choice(class_list)
+                class_list.remove(choice_class)
+        else:
+            if class_list:
+                choice_class = random.choice(class_list)
+                class_list.remove(choice_class)
+            else:
+                choice_class = random.choice(ex_class_list)
+                ex_class_list.remove(choice_class)
+
+        result.append(choice_class)
+
+    return result
+
+
+def input_first_match(class_list, num):
+    result = []
+    first_match_list = first_match_num_list[num - 8]       #試合数に対応したfirst_matchの2次元目の配列を取得
+    result = [[] for _ in range(len(first_match_list))]          #resultに1次元目の配列を確保
+
+    for i in range(len(first_match_list)):
+        for c in first_match_list[i]:
+            result[i].append(class_list[c])
+
+    return result
+
+
+
+
+def translate_list(class_list):
+    result = []
+
+    for address in class_list:
+        class_address_i = address // 10 - 1
+        class_address_j = address % 10 - 1
+        result.append(all_class[class_address_i][class_address_j])
+    
+    return result
+
+def search_five(first_match_list):
+    for i in range(len(first_match_list)):
+        search_a    = False
+        if len(first_match_list[i]) >= 2:
+            search_a    = first_match_list[i][0] / 10 == 5 and first_match_list[i][1] / 10 == 5
+        search_b    =False
+        if len(first_match_list[i]) >= 4:
+            search_b    = first_match_list[i][2] / 10 == 5 and first_match_list[i][3] / 10 == 5
+        if search_a or search_b: 
+            return False
+    return True
+
+
+
+
+def main_control():
+    participate_class   = choose_class()   #出場クラスのリスト
+    num_of_class        = len(participate_class)      #出場クラス数   
+    excellent_class     = search_excellent_class()     #上位クラスのリスト(一位から三位)
+    nomal_class         = [c for c in participate_class if c not in excellent_class]        #上位クラスではない参加クラスのリスト   list comprehensionを使用
+    
+    while True:
+        random_class_list   = class_random(nomal_class, excellent_class, num_of_class)     #並び替えた後のリスト
+        now_first_class          = input_first_match(random_class_list, num_of_class)      #初戦の試合番号を振り分け
+        
+        
+        if search_five(now_first_class):
+            break
+    return random_class_list, now_first_class
+
+
+
+
+def main_control_2(first_match_list):
+    participate_class   = choose_class()   #出場クラスのリスト
+    num_of_class        = len(participate_class)      #出場クラス数   
+    excellent_class     = search_excellent_class()     #上位クラスのリスト(一位から三位)
+    nomal_class         = [c for c in participate_class if c not in excellent_class]        #上位クラスではない参加クラスのリスト   list comprehensionを使用
+
+    while True:
+        random_class_list   = class_random(nomal_class, excellent_class, num_of_class)     #並び替えた後のリスト
+        now_first_match          = input_first_match(random_class_list, num_of_class)      #初戦の試合番号を振り分け
+
+        if  not search_five(now_first_match):
+            continue
+
+        len_list        = len(first_match_list)
+        len_now_list    = len(now_first_match)
+
+        if len_list > len_now_list:
+            for _ in range(len_list - len_now_list):
+                now_first_match.append([])
+
+        elif len_list < len_now_list:
+            for _ in range(len_now_list - len_list):
+                first_match_list.append([])
+        
+        merged = []
+        for i in range(len(now_first_match)):
+            merged_match = now_first_match[i] + first_match_list[i]
+            if len(merged_match) != len(set(merged_match)):
+                break
+            merged.append(merged_match)
+        else:
+            return random_class_list, merged
+
+
+
+
+
+===== ui.py =====
+import tkinter as tk
+import platform     #OS判別
+
+from control    import translate_list
+from main       import main_function
+
+is_mac = platform.system() == "Darwin"      #OS判別
+
+class MainPage(tk.Frame):
+    def __init__(self, parent, controller):
+        super().__init__(parent)
+        label = tk.Label(self, text="Main Page", font=("Helvetica", 35))
+        label.pack(expand=True)
+
+        button = tk.Button(self, text="作成開始",command=lambda: controller.show_frame("SportListPage"))
+        button.pack()
+
+
+
+class Input_SportNamePage(tk.Frame):
+    def __init__(self, parent, controller):
+            super().__init__(parent)
+
+            label   = tk.Label(self, text="種目名入力", font=("Helvetica", 35))
+            label.pack(pady=30)
+
+            entry = tk.Entry(self, font=("Helvetica", 20))
+            entry.pack(pady=10)
+
+            def save_sport_name():
+                sport_name = entry.get().strip()
+                if not sport_name:
+                    return
+
+                registered_names    = [sport["name"] for sport in controller.sports]
+
+                if sport_name in registered_names:
+                    return
+
+                controller.editing_sport    = {
+                    "name":             sport_name,
+                    "class_list":       [],
+                    "class_ex_list":    [],
+                    "use_first_rule":   True
+                }
+
+                entry.delete(0, tk.END)
+
+                controller.show_frame("class_main")
+
+            button  = tk.Button(self, text="決定", command=save_sport_name)
+            button.pack()
+            
+
+class Input_class_listPage(tk.Frame):
+    def __init__(self, parent, controller, title, name, target_list, max_select, bg, next_page, first_state, complete_command=None):
+        super().__init__(parent)
+        self.controller         = controller
+        self.target_list        = target_list
+        self.max_select         = max_select
+        self.bg                 = bg
+        self.next_page          = next_page
+        self.first_state        = first_state
+        self.default_bg         = self.cget("bg")
+        self.complete_command   = complete_command
+        self.class_buttons       = {}
+        self.all_selected       = False
+
+
+        def toggle_class(r, c, b):
+
+            address = (r+1)*10 + (c+1)
+
+            if address in self.target_list:
+                self.target_list.remove(address)
+                if is_mac:
+                    b.config(highlightbackground=self.default_bg)     #MacOS
+                else:
+                    b.config(bg=self.default_bg)                      #WindowsOS
+            else:
+                if len(self.target_list) < self.max_select:
+                    self.target_list.append(address)
+                    if is_mac:
+                        b.config(highlightbackground=self.bg)
+                    else:
+                        b.config(bg=self.bg)
+            print(name, self.target_list)
+
+            if self.max_select != 3:
+                self.all_selected = len(self.target_list) == 25
+                if self.all_selected:
+                    self.toggle_button.config(text="全解除")
+                else:
+                    self.toggle_button.config(text="全選択")
+
+                if len(self.target_list) >= 8:     #8クラス未満
+                    self.next_button.config(state="normal")   
+                else:
+                    self.next_button.config(state="disabled") 
+
+        def toggle_all():
+
+            if not self.all_selected:
+                self.target_list.clear()
+
+                for row in range(5):
+                    for column in range(5):
+                        address = (row+1)*10 + (column+1)
+                        self .target_list.append(address)
+                        button = self.class_buttons[(row, column)]
+                        if is_mac:
+                            button.config(highlightbackground=self.bg)
+                        else:
+                            button.config(bg=self.bg)
+
+                self.toggle_button.config(text="全解除")
+                self.next_button.config(state ="normal")
+                self.all_selected = True
+
+            else:
+                self.target_list.clear()
+
+                for button in self.class_buttons.values():
+                    if is_mac:
+                        button.config(highlightbackground=self.default_bg)
+                    else:
+                        button.config(bg=self.default_bg)
+
+                self.toggle_button.config(text="全選択")
+                if self.max_select != 3:
+                    self.next_button.config(state="disabled")
+
+                self.all_selected = False
+                
+            print(name, self.target_list)
+
+        #__________
+        top_area    = tk.Frame(self)
+        top_area.pack(fill="x")
+
+        label       = tk.Label(self, text=title, font=("Helvetica", 35))
+        label.pack(pady=20)
+        #__________
+        grid_area   =tk.Frame(self)
+        grid_area.pack(expand=True)
+
+        class_type  = ["A", "E", "S", "C", "M"]
+
+        for row in range(5):
+            for column, letter in enumerate(class_type):        #enumerate:https://note.nkmk.me/python-enumerate-start/
+                text    = f"{row+1}{letter}"
+    
+                class_button  = tk.Button(grid_area, text=text)
+                self.class_buttons[(row, column)] = class_button
+                class_button.config(command= lambda r=row, c=column, b=class_button:toggle_class(r, c, b))
+                class_button.grid(row=row, column=column)
+        #__________
+        bottom_area =tk.Frame(self)
+        bottom_area.pack()
+
+        if self.max_select != 3:
+            self.all_selected = False
+            self.toggle_button = tk.Button(bottom_area, text="全選択", command=toggle_all)
+            self.toggle_button.pack(side="left", padx=5)
+
+
+        def move_next():
+            if self.complete_command is not None:
+                self.complete_command()
+        
+            controller.show_frame(self.next_page)
+
+        self.next_button = tk.Button(bottom_area, text="完了", command=move_next, state=first_state)
+        self.next_button.pack(side="left", padx=5)
+        #__________
+
+    def set_target_list(self,target_list):
+                self.target_list    = target_list
+
+    def on_show(self):
+        for button in self.class_buttons.values():
+            if is_mac:
+                button.config(highlightbackground=self.default_bg)
+            else:
+                button.config(bg=self.default_bg)
+        self.all_selected   = False
+        if self.max_select != 3:
+            self.toggle_button.config(text="全選択")
+        self.next_button.config(state=self.first_state)
+
+class SportListPage(tk.Frame):
+    def __init__(self, parent, controller):
+        super().__init__(parent)
+
+        self.controller = controller
+
+        #__________    
+        self.list_area  = tk.Frame(self)
+        self.list_area.pack(pady=30)
+
+        self.add_button  = tk.Button(self, text="種目を追加", command=self.add_sport)
+        self.add_button.pack(pady=10)
+
+        self.create_button = tk.Button(self, text="作成開始", state="disabled", command=self.make_tornament)
+        self.create_button.pack(pady=10)
+        #__________
+        
+    def add_sport(self):
+        self.controller.editing_sport   = {
+            "name":             "",
+            "class_list":       [],
+            "class_ex_list":    [],
+            "use_first_rule":   True
+        }
+        self.controller.show_frame("Input_SportNamePage")
+
+    def toggle_first_rule(self, index):
+        current     = self.controller.sports[index]["use_first_rule"]
+        self.controller.sports[index]["use_first_rule"] = not current
+        self.on_show()
+    
+    def on_show(self):
+        for widget in self.list_area.winfo_children():
+            widget.destroy()
+        sports  = self.controller.sports
+
+        if sports:
+            for index, sport in enumerate(sports):
+                row_frame   = tk.Frame(self.list_area)
+                row_frame.pack(fill="x", pady=5)
+
+                name_label  = tk.Label(row_frame, text=f"{index+1}.{sport['name']}", font=("Helvetica", 20), width=15, anchor="w")
+                name_label.pack(side="left", padx=10)
+
+                use_rule    = sport.get("use_first_rule", True)
+                btn_text    = "初戦ルール:ON" if use_rule else "初戦ルール:OFF"
+                btn_color   = "#2E7D32" if use_rule else "#757575"
+
+                rule_button = tk.Button(row_frame, text=btn_text, font=("Helvetica", 14), command=lambda i=index: self.toggle_first_rule(i))
+                
+                if is_mac:
+                    rule_button.config(highlightbackground=btn_color)
+                else:
+                    rule_button.config(bg=btn_color, fg="white")
+                rule_button.pack(side="left", padx=10)
+            
+            self.add_button.config(state="normal")
+            self.create_button.config(state="normal")
+        else:
+            empty_label = tk.Label(self.list_area, text="登録されている種目はありません", font=("Helvetica", 20))
+            empty_label.pack()
+
+            self.add_button.config(state="normal")
+            self.create_button.config(state="disabled")
+    
+    def make_tornament(self):
+        try:
+            main_function(self.controller.sports)
+        except (ValueError, RuntimeError) as error:
+            print(error)
+            return
+        
+        self.controller.show_frame("FinalPage")
+
+class FinalPage(tk.Frame):
+    def __init__(self, parent, controller):
+        super().__init__(parent)
+        label = tk.Label(self, text="完成", font=("Helvetica", 35))
+        label.pack(expand=True)
+
+
+
+class class_main(Input_class_listPage):
+    def __init__(self, parent, controller):
+        super().__init__(parent,controller,
+                        title       = "出場クラス",
+                        name        = "first_list       :",
+                        target_list = controller.editing_sport["class_list"],
+                        max_select  = 25,
+                        bg          = "#E00000",
+                        next_page   = "ex_class",
+                        first_state = "disabled"
+                        )
+
+class ex_class(Input_class_listPage):
+    def __init__(self, parent, controller):
+        def register_sport():
+            sport   = controller.editing_sport
+
+            if not sport["name"]:
+                return
+            if len(sport["class_list"]) < 8:
+                return
+            controller.sports.append({
+                "name":             sport["name"],
+                "class_list":       sport["class_list"][:],
+                "class_ex_list":    sport["class_ex_list"][:],
+                "use_first_rule":   sport.get("use_first_rule", True)
+            })
+        super().__init__(parent,controller,
+                        title               = "優秀戦績クラス",
+                        name                = "first_ex_list    :",
+                        target_list         = controller.editing_sport["class_ex_list"],
+                        max_select          = 3,
+                        bg                  = "#005EE0",
+                        next_page           = "SportListPage",
+                        first_state         = "normal",
+                        complete_command    = register_sport
+                        )
+
+
+class App(tk.Tk):
+    def __init__(self):
+
+        super().__init__()
+        self.title("Tkinter change page")
+        self.geometry("800x600")
+
+        self.sports         = []
+
+        self.editing_sport  = {
+            "name":             "",
+            "class_list":       [],
+            "class_ex_list":    []
+        }
+
+        container = tk.Frame(self)
+        container.pack(fill="both", expand=True)
+
+        self.frames = {}
+        
+        for F in (
+                MainPage, 
+                SportListPage,
+                Input_SportNamePage,
+                class_main, ex_class, 
+                FinalPage
+                ):
+            page_name = F.__name__
+            frame = F(container, self)
+            self.frames[page_name] = frame
+            frame.grid(row=0, column=0, sticky="nsew")
+
+        self.show_frame("MainPage")
+
+    def show_frame(self, page_name):
+        frame = self.frames[page_name]
+
+        if page_name == "class_main":
+            frame.set_target_list(self.editing_sport["class_list"])
+
+        elif page_name == "ex_class":
+            frame.set_target_list(self.editing_sport["class_ex_list"])
+
+        if hasattr(frame, "on_show"):
+            frame.on_show()
+        frame.tkraise()
+
+
+if __name__ == "__main__":
+    app = App()
+    app.mainloop()
+
+
+===== requirements.txt =====
+openpyxl
+
+
+
+==== README.md ====
+クラスマッチトーナメント自動作成ツール
+
+
+==== .gitignore ====
+# Python 
+__pycache__/ 
+*.pyc 
+
+# 仮想環境 
+.venv/ 
+venv/ 
+
+# OS固有ファイル 
+.DS_Store 
+
+# 生成されたExcelファイル 
+ExcelFile/*.xlsx
+
+
+
+==== ExcelFile/.gitignore ====
+# このフォルダー内の生成ファイルをすべて無視 
+* 
+
+# .gitignore自身は管理する 
+!.gitignore

@@ -117,8 +117,9 @@ def main_control_first_2(first_match_list, main_class, ex_class):
     normal_class         = [c for c in participate_class if c not in excellent_class]        #上位クラスではない参加クラスのリスト   list comprehensionを使用
 
     count                   = 0
-    last_random_class_list  = None
-    last_merged             = None
+    best_random_class_list  = None
+    best_merged             = None
+    min_overlap             = float("inf")
 
     while count < 5000:
         random_class_list   = class_random(normal_class, excellent_class, num_of_class)     #並び替えた後のリスト
@@ -138,20 +139,27 @@ def main_control_first_2(first_match_list, main_class, ex_class):
         while len(current_matches)      < max_length:
             current_matches.append([])
         
-        merged = []
-        duplicated  = False
+        merged          = []
+        overlap_count   = 0
 
 
         for previous, current in zip(previous_matches, current_matches):
             merged_match    = previous + current
-            if len(merged_match) != len(set(merged_match)):
-                duplicated  = True
-                break
+
+            overlap_count   += len(merged_match)-len(set(merged_match))
             merged.append(merged_match)
 
-        if not duplicated:
-            return random_class_list, merged, num_of_class
+        if overlap_count == 0:
+            return random_class_list, merged, num_of_class, 0
+
+        if overlap_count < min_overlap:
+            min_overlap             = overlap_count
+            best_random_class_list  = random_class_list
+            best_merged             = merged
 
         count += 1
+
+        if best_random_class_list is None:
+            return None, None, num_of_class, float("inf")
     
-    return None, None, num_of_class
+        return best_random_class_list, best_merged, num_of_class, min_overlap
