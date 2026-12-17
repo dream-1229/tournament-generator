@@ -295,6 +295,7 @@ class SportListPage(tk.Frame):
     def __init__(self, parent, controller):
         super().__init__(parent)
         self.controller = controller
+        self.default_bg = self.cget("bg")
 
         title_label = tk.Label(self, text="種目一覧", font=("Helvetica", 28))
         title_label.pack(pady=(25, 10))
@@ -448,15 +449,23 @@ class SportListPage(tk.Frame):
                 anchor="w",
             ).pack(side="left", padx=(4, 10))
 
-            rule_var = tk.BooleanVar(value=rule_on)
-            rule_chk = tk.Checkbutton(
+            rule_btn = tk.Button(
                 row_frame,
-                text="初戦ルール",
-                variable=rule_var,
+                text="初戦ルール: ON" if rule_on else "初戦ルール: OFF",
+                width=13,
                 font=("Helvetica", 11),
                 command=lambda idx=index: self.toggle_rule(idx),
             )
-            rule_chk.pack(side="left", padx=6)
+            if is_mac:
+                rule_btn.config(
+                    highlightbackground="#005EE0" if rule_on else self.default_bg
+                )
+            else:
+                rule_btn.config(
+                    bg="#005EE0" if rule_on else self.default_bg,
+                    fg="white" if rule_on else "black",
+                )
+            rule_btn.pack(side="left", padx=6)
 
             tk.Button(
                 row_frame,
@@ -513,16 +522,37 @@ class FinalPage(tk.Frame):
             text="",
             font=("Helvetica", 13),
             fg="#B45309",
-            wraplength=600,
+            wraplength=640,
             justify="left",
         )
-        self.warning_label.pack(pady=(0, 20))
+        self.warning_label.pack(pady=(0, 8))
 
-        btn_area = tk.Frame(center)
-        btn_area.pack(pady=10)
+        self.warning_box_frame = tk.Frame(center)
+        self.warning_text = tk.Text(
+            self.warning_box_frame,
+            width=66,
+            height=7,
+            font=("Helvetica", 12),
+            fg="#92400E",
+            bg=self.cget("bg"),
+            relief="groove",
+            bd=1,
+            wrap="word",
+            padx=8,
+            pady=6,
+        )
+        self.warning_scroll = tk.Scrollbar(
+            self.warning_box_frame, orient="vertical", command=self.warning_text.yview
+        )
+        self.warning_text.config(yscrollcommand=self.warning_scroll.set)
+        self.warning_text.pack(side="left", fill="both", expand=True)
+        self.warning_scroll.pack(side="right", fill="y")
+
+        self.btn_area = tk.Frame(center)
+        self.btn_area.pack(pady=10)
 
         self.open_button = tk.Button(
-            btn_area,
+            self.btn_area,
             text="エクセルファイルを確認",
             font=("Helvetica", 14),
             padx=18,
@@ -532,7 +562,7 @@ class FinalPage(tk.Frame):
         self.open_button.pack(side="left", padx=10)
 
         back_button = tk.Button(
-            btn_area,
+            self.btn_area,
             text="種目一覧に戻る",
             font=("Helvetica", 14),
             padx=18,
@@ -554,14 +584,30 @@ class FinalPage(tk.Frame):
             self.open_button.config(state="disabled")
 
         if warnings:
-            lines = [
-                "※ 初戦ルールを完全に満たす組み合わせが見つからなかったため、",
-                "   重複が最小となる最適な組み合わせで確定しました：",
-            ]
+            self.warning_label.config(
+                text="※ 初戦ルールを完全に満たす組み合わせが見つからなかったため、\n   重複が最小となる最適な組み合わせで確定しました：",
+                fg="#B45309",
+            )
+            detail_lines = []
             for w in warnings:
-                lines.append(f"   ・{w['name']}（初戦重複: {w['conflicts']}件）")
-            self.warning_label.config(text="\n".join(lines), fg="#B45309")
+                details = w.get("details", [])
+                if details:
+                    detail_lines.append(f"■ {w['name']}（重複 {w['conflicts']}件）")
+                    for d in details:
+                        others = "・".join(d["other_sports"])
+                        detail_lines.append(
+                            f"   - {d['class']}：{others} と第{d['match_index']}試合枠で重複"
+                        )
+                else:
+                    detail_lines.append(f"■ {w['name']}（初戦重複: {w['conflicts']}件）")
+
+            self.warning_text.config(state="normal")
+            self.warning_text.delete("1.0", tk.END)
+            self.warning_text.insert("1.0", "\n".join(detail_lines))
+            self.warning_text.config(state="disabled")
+            self.warning_box_frame.pack(before=self.btn_area, pady=(0, 16))
         else:
+            self.warning_box_frame.pack_forget()
             self.warning_label.config(
                 text="すべてのルールを満たす組み合わせで確定しました。",
                 fg="#047857",

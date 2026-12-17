@@ -71,7 +71,7 @@ def search_five(first_match_list):
     return count_five_conflicts(first_match_list) == 0
 
 
-def main_control(main_class, ex_class, max_attempts=5000):
+def main_control(main_class, ex_class, max_attempts=50000):
     """5年生ルールのみを適用して組み合わせを作成する。"""
     participate_class = main_class
     num_of_class = len(participate_class)
@@ -98,13 +98,13 @@ def main_control(main_class, ex_class, max_attempts=5000):
     return best_random_class_list, best_first_match, num_of_class
 
 
-def main_control_2(first_match_list, main_class, ex_class, max_attempts=5000):
+def main_control_2(first_match_list, main_class, ex_class, max_attempts=50000):
     """5年生ルールと他種目との初戦重複回避ルールを適用して組み合わせを作成する。
 
     完全な重複なし解が見つからない場合は、5年生ルールを満たした上で
     初戦重複数の最小となる最適な組み合わせと重複数を返す。
     """
-    first_match_list = [match[:] for match in first_match_list]
+    prev_sets = [set(match) for match in first_match_list]
 
     participate_class = main_class
     num_of_class = len(participate_class)
@@ -112,52 +112,44 @@ def main_control_2(first_match_list, main_class, ex_class, max_attempts=5000):
     normal_class = [c for c in participate_class if c not in excellent_class]
 
     best_random_class_list = None
-    best_merged = None
+    best_now_first_match = None
     min_conflicts = float("inf")
 
     fallback_random_class_list = None
-    fallback_merged = None
+    fallback_now_first_match = None
     min_fallback_score = (float("inf"), float("inf"))
 
     for _ in range(max_attempts):
         random_class_list = class_random(normal_class, excellent_class, num_of_class)
         now_first_match = input_first_match(random_class_list, num_of_class)
 
-        previous_matches = [match[:] for match in first_match_list]
-        current_matches = [match[:] for match in now_first_match]
-
-        max_length = max(len(previous_matches), len(current_matches))
-        while len(previous_matches) < max_length:
-            previous_matches.append([])
-        while len(current_matches) < max_length:
-            current_matches.append([])
-
-        merged = []
         conflict_count = 0
-
-        for previous, current in zip(previous_matches, current_matches):
-            prev_set = set(previous)
-            curr_set = set(current)
-            conflict_count += len(prev_set & curr_set)
-            merged.append(list(prev_set | curr_set))
+        for prev_set, current in zip(prev_sets, now_first_match):
+            if prev_set:
+                conflict_count += len(prev_set.intersection(current))
 
         five_conflicts = count_five_conflicts(now_first_match)
 
         if five_conflicts == 0:
             if conflict_count == 0:
-                return random_class_list, merged, num_of_class, 0
+                return random_class_list, now_first_match, num_of_class, 0
             if conflict_count < min_conflicts:
                 min_conflicts = conflict_count
                 best_random_class_list = random_class_list
-                best_merged = merged
+                best_now_first_match = now_first_match
         else:
             score = (five_conflicts, conflict_count)
             if score < min_fallback_score:
                 min_fallback_score = score
                 fallback_random_class_list = random_class_list
-                fallback_merged = merged
+                fallback_now_first_match = now_first_match
 
     if best_random_class_list is not None:
-        return best_random_class_list, best_merged, num_of_class, min_conflicts
+        return best_random_class_list, best_now_first_match, num_of_class, min_conflicts
 
-    return fallback_random_class_list, fallback_merged, num_of_class, min_fallback_score[1]
+    return (
+        fallback_random_class_list,
+        fallback_now_first_match,
+        num_of_class,
+        min_fallback_score[1],
+    )
